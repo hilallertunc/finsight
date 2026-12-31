@@ -55,7 +55,7 @@ def generate_normal_transaction() -> Transaction:
         is_foreign=False,
         device_type=random.choice(["mobile", "web", "atm"]),
         ip_address=fake.ipv4(),
-        timestamp=datetime.utcnow(),
+                timestamp=datetime.utcnow() - timedelta(seconds=random.randint(0, 86399)),
         is_anomaly=False,
     )
 
@@ -66,7 +66,6 @@ def generate_anomaly_transaction() -> Transaction:
         "high_amount",
         "foreign_country",
         "midnight_transfer",
-        "rapid_succession",
     ])
 
     base = {
@@ -127,7 +126,33 @@ def generate_anomaly_transaction() -> Transaction:
             anomaly_reason="Kısa sürede ardışık işlem",
         )
 
+def generate_rapid_burst():
+    
+    customer = _random_customer()
+    count = random.randint(5, 8)
+    start = datetime.utcnow() - timedelta(minutes=5)
 
+    burst = []
+    for _ in range(count):
+        
+        seconds = random.randint(0, 299)
+        burst.append(Transaction(
+            account_id=customer["account_id"],
+            customer_id=customer["customer_id"],
+            amount=round(random.uniform(500, 5000), 2),
+            transaction_type=TransactionType.TRANSFER,
+            status=TransactionStatus.COMPLETED,
+            device_type="web",
+            ip_address=fake.ipv4(),
+            location_city=random.choice(TURKISH_CITIES),
+            location_country="Turkey",
+            timestamp=start + timedelta(seconds=seconds),
+            is_anomaly=True,
+            anomaly_reason="Kısa sürede ardışık işlem",
+        ))
+
+    # işlemleri zamana göre sırala
+    return sorted(burst, key=lambda tx: tx.timestamp)
 def generate_batch(size: int = 100, anomaly_rate: float = 0.05):
     transactions = []
     for _ in range(size):
