@@ -55,7 +55,18 @@ Airapi          Streaming       Rule Engine        LSTM           + SHAP
 
 - **Why 96%?** Alarm analysis showed 99% of alarms came from the velocity rule. A quick capacity check explained it: the simulator produced ~90 transactions per customer per 5 minutes. The rule was correct; the test load was not.
 - **Why messages were lost:** 51% of open-banking events have no amount (`None`). The rule engine crashed on them and the message was skipped.
-- **Precision (not yet measured):** In the last run the simulator injected 20 suspicious transactions, but the system raised 35 alarms, so precision is **at most 57%**. 69% of alarms came from the ML model alone.
+- **Precision by source (5-minute run):** 386 alarms, 195 correct (**50.5%**). Rules: 191 / 193 correct. ML model alone: 193 alarms, **4 correct (2.1%)** — 98% of false alarms came from the model alone.
+
+### 3. Decision tiers: alert vs review
+
+| Decision | When | Precision |
+|---|---|--:|
+| `alert` → `alerts.output` | A rule fired | **99.1% (222 / 224, two runs combined)** |
+| `review` → `alerts.review` | Only the ML model was suspicious | 2.4% (1 / 42) |
+
+- **Why:** Isolation Forest flags *rare* transactions, not fraud. 89% of its false alarms were normal night-time transactions, which are rare in the training data.
+- **Trade-off:** A few true cases found only by the model go to the review queue instead of raising an alarm.
+- **Next:** Fix simulator timestamps, retrain, and compare with a supervised model on a time-based split.
 
 ### Velocity rule
 
