@@ -1,8 +1,8 @@
-from stream_processing.scoring_consumer import is_alert, score, to_alert
+from stream_processing.scoring_consumer import decide, score, to_alert
 
 
 class FakeScorer:
-    # gerçek model yerine: her işleme sabit bir skor verir
+   
     def __init__(self, predicted):
         self.predicted = predicted
 
@@ -22,24 +22,30 @@ def make_enriched_tx(amount=100.0):
     }
 
 
-def test_normal_transaction_is_not_alert():
+def test_normal_transaction_has_no_decision():
     scored = score(make_enriched_tx(), FakeScorer(predicted=False))
-    assert is_alert(scored) is False
+    assert decide(scored) is None
 
 
-def test_rule_alone_creates_alert():
+def test_rule_creates_alert():
     scored = score(make_enriched_tx(amount=75000), FakeScorer(predicted=False))
-    assert is_alert(scored) is True
+    assert decide(scored) == "alert"
     assert "high_amount" in scored["triggered_rules"]
 
 
-def test_model_alone_creates_alert():
+def test_rule_and_model_creates_alert():
+    scored = score(make_enriched_tx(amount=75000), FakeScorer(predicted=True))
+    assert decide(scored) == "alert"
+
+
+def test_model_alone_goes_to_review():
     scored = score(make_enriched_tx(), FakeScorer(predicted=True))
-    assert is_alert(scored) is True
+    assert decide(scored) == "review"
 
 
 def test_alert_has_no_feature_list():
     scored = score(make_enriched_tx(amount=75000), FakeScorer(predicted=False))
-    alert = to_alert(scored)
+    alert = to_alert(scored, "alert")
+    assert alert["decision"] == "alert"
     assert alert["transaction_id"] == "TX-1"
     assert "features" not in alert

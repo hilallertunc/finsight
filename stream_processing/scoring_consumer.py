@@ -15,24 +15,30 @@ logger = logging.getLogger(__name__)
 
 INPUT_TOPIC = "transactions.enriched"
 OUTPUT_TOPIC = "alerts.output"
+REVIEW_TOPIC = "alerts.review"
 GROUP_ID = "scoring-service"
 
 
 def score(tx: dict, scorer) -> dict:
-
+   
     featured = extract_features(tx)
     ruled = apply_rules(featured)
     return scorer.score_transaction(ruled)
 
 
-def is_alert(scored: dict) -> bool:
-   
-    return scored.get("rule_triggered", False) or scored.get("is_anomaly_predicted", False)
-
-
-def to_alert(scored: dict) -> dict:
+def decide(scored: dict):
     
+    if scored.get("rule_triggered", False):
+        return "alert"
+    if scored.get("is_anomaly_predicted", False):
+        return "review"
+    return None
+
+
+def to_alert(scored: dict, decision: str) -> dict:
+
     return {
+        "decision": decision,
         "transaction_id": scored.get("transaction_id") or scored.get("event_id"),
         "customer_id": scored.get("customer_id"),
         "amount": scored.get("amount"),
@@ -42,6 +48,8 @@ def to_alert(scored: dict) -> dict:
         "anomaly_score": scored.get("anomaly_score"),
         "is_anomaly_predicted": scored.get("is_anomaly_predicted", False),
         "model_version": scored.get("model_version"),
+        
+        "true_label": scored.get("is_anomaly"),
     }
 
 
@@ -65,16 +73,21 @@ def run():
     logger.info("Skorlama servisi başlatıldı...")
     processed = 0
     alerts = 0
+    reviews = 0
 
     for message in consumer:
         try:
             scored = score(message.value, scorer)
             processed += 1
-            if is_alert(scored):
-                producer.send(OUTPUT_TOPIC, value=to_alert(scored))
+            decision = decide(scored)
+            if decision == "alert":
+                producer.send(OUTPUT_TOPIC, value=to_alert(scored, decision))
                 alerts += 1
+            elif decision == "review":
+                producer.send(REVIEW_TOPIC, value=to_alert(scored, decision))
+                reviews += 1
             if processed % 100 == 0:
-                logger.info(f"İşlenen: {processed} | Alarm: {alerts}")
+                logger.info(f"İşlenen: {processed} | Alarm: {alerts} | İnceleme: {reviews}")
         except Exception as e:
             logger.error(f"Skorlama hatası: {e}")
 
