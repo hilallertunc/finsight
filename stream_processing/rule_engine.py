@@ -50,7 +50,7 @@ def apply_rules(tx: dict) -> dict:
     max_severity = None
     severity_order = {"critical": 3, "high": 2, "medium": 1, "low": 0}
 
-    amount = float(tx.get("amount", 0))
+    amount = float(tx.get("amount") or 0)
     hour = int(tx.get("transaction_hour", 12))
     is_foreign = bool(tx.get("is_foreign", False))
     country = tx.get("location_country", "")
@@ -102,7 +102,7 @@ def apply_rules(tx: dict) -> dict:
                 )
 
         elif name == "high_velocity":
-            if timestamp and check_velocity(customer_id, timestamp):
+             if amount > 0 and timestamp and check_velocity(customer_id, timestamp):
                 triggered_rules.append(name)
                 max_severity = _update_severity(
                     max_severity, rule["severity"], severity_order

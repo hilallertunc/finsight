@@ -40,3 +40,18 @@ def test_customers_do_not_mix():
         b = check_velocity("CUS-0002", START + timedelta(minutes=i))
     assert a is False
     assert b is False
+
+
+def test_missing_amount_does_not_crash():
+    from stream_processing.rule_engine import apply_rules
+    result = apply_rules({"customer_id": "CUS-0001", "amount": None,
+                          "timestamp": START.isoformat()})
+    assert result["rule_triggered"] is False
+
+
+def test_events_without_money_are_not_counted():
+    from stream_processing.rule_engine import apply_rules
+    for i in range(5):
+        result = apply_rules({"customer_id": "CUS-0001", "amount": None,
+                              "timestamp": (START + timedelta(minutes=i)).isoformat()})
+    assert "high_velocity" not in result["triggered_rules"]
