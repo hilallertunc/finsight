@@ -33,21 +33,36 @@ Airapi          Streaming       Rule Engine        LSTM           + SHAP
 
 ---
 ## Measured Results
+## Measured Results
 
-> All numbers come from synthetic data with a fixed seed (`seed=42`), so anyone can reproduce them with `python olc.py`. They show how the rules behave on simulated transactions, not real-world bank performance.
+> All numbers come from synthetic data. They show how the system behaves on simulated transactions, not real-world bank performance.
+
+### 1. Rule evaluation (batch, `python olc.py`, `seed=42`, 10,000 customers)
 
 | Metric | Without velocity rule | With velocity rule |
 |---|--:|--:|
-| Suspicious transactions caught (recall) | 73.7% (457 / 620) | **85.3% (529 / 620)** |
-| Rapid-burst transactions caught | 0 / 129 | **72 / 129** |
-| False alarms on normal transactions | 0 / 9,509 | 12 / 9,509 (0.13%) |
+| Suspicious transactions caught (recall) | 75.6% (479 / 634) | **86.1% (546 / 634)** |
+| Rapid-burst transactions caught | 0 / 127 | **67 / 127** |
+| False alarms on normal transactions | 0 / 9,493 | **0 / 9,493** |
+
+### 2. End-to-end Kafka pipeline (producer → enrichment → scoring → `alerts.output`)
+
+| Stage | Processed | Alarm rate | Lost messages |
+|---|--:|--:|--:|
+| First run (200 customers, ~60 tx/s) | 21,900 | **96.0%** | ~10 per 100 |
+| Realistic load (10,000 customers, ~6 tx/s) | 15,200 | 8.9% | ~10 per 100 |
+| After missing-amount fix | 500 / 504 sent | **7.0%** | **0** |
+
+- **Why 96%?** Alarm analysis showed 99% of alarms came from the velocity rule. A quick capacity check explained it: the simulator produced ~90 transactions per customer per 5 minutes. The rule was correct; the test load was not.
+- **Why messages were lost:** 51% of open-banking events have no amount (`None`). The rule engine crashed on them and the message was skipped.
+- **Precision (not yet measured):** In the last run the simulator injected 20 suspicious transactions, but the system raised 35 alarms, so precision is **at most 57%**. 69% of alarms came from the ML model alone.
 
 ### Velocity rule
 
-- **Problem:** Fraudsters split money into many small transfers. Each one looks normal on its own, so the existing rules caught none of them.
-- **Rule:** 4 or more transactions from the same customer within 5 minutes → `high_velocity` (severity: high).
+- **Problem:** Fraudsters split money into many small transfers. Each looks normal on its own, so the existing rules caught none.
+- **Rule:** 4 or more money-moving transactions from the same customer within 5 minutes → `high_velocity` (severity: high). Events without an amount (e.g. balance inquiries) are not counted.
 - **Threshold:** Chosen by comparing thresholds 2–8 on the same data. 4 gave the best balance between catches and false alarms.
-- **Data fixes found while measuring:** "Rapid" transactions were generated as single events, and all normal transactions shared the same timestamp. Before the timestamp fix, the same rule produced 9,200 false alarms on 10,000 normal transactions.
+- **Data issues found while measuring:** "Rapid" transactions were generated as single events; all normal transactions shared one timestamp (9,200 false alarms on 10,000 normal transactions before the fix).
 - **Known limits:** The first 3 transactions of a burst pass before the alarm fires. The rule's memory lives inside one process, so it resets on restart and is not shared between instances.
 - **Code:** `stream_processing/velocity.py` · Tests: `tests/unit/test_velocity.py`
 
