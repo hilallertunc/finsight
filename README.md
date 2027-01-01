@@ -61,7 +61,7 @@ Airapi          Streaming       Rule Engine        LSTM           + SHAP
 | API | FastAPI, Uvicorn, Pydantic |
 | Database | PostgreSQL, SQLAlchemy |
 | Data Generation | Faker, custom BOA simulators |
-| Testing | Pytest (15 tests) |
+| Testing | Pytest (19 tests) |
 | Infrastructure | Docker Compose |
 
 ---
@@ -83,7 +83,7 @@ finsight/
 ├── api/                     # FastAPI application
 │   ├── routers/             # alerts, transactions, explain endpoints
 │   └── db/                  # SQLAlchemy models + session
-└── tests/                   # 15 unit tests
+└── tests/                   # 19 unit tests
 ```
 
 ---
@@ -206,7 +206,7 @@ Every flagged transaction includes human-readable explanation with top 3 contrib
 
 ```bash
 python -m pytest tests/ -v
-# 15 passed
+# 19 passed
 ```
 
 ---
