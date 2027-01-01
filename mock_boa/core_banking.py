@@ -2,6 +2,7 @@ import random
 from faker import Faker
 from datetime import datetime, timedelta
 from mock_boa.schemas import Transaction, TransactionType, TransactionStatus
+from ingestion.config import settings
 
 fake = Faker("tr_TR")
 
@@ -24,7 +25,7 @@ MERCHANTS = {
 
 CUSTOMER_POOL = [
     {"customer_id": f"CUS-{i:04d}", "account_id": f"ACC-{i:04d}"}
-    for i in range(1, 201)
+        for i in range(1, settings.num_customers + 1)
 ]
 
 

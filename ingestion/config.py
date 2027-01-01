@@ -14,9 +14,10 @@ class Settings(BaseSettings):
         "alerts.output",
     ]
 
-    core_banking_batch_size: int = 50
-    card_batch_size: int = 50
-    openbanking_batch_size: int = 20
+    num_customers: int = 10000
+    core_banking_batch_size: int = 5
+    card_batch_size: int = 5
+    openbanking_batch_size: int = 2
     anomaly_rate: float = 0.05
     producer_interval_seconds: float = 2.0
 

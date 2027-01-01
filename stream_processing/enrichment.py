@@ -20,7 +20,7 @@ CUSTOMER_PROFILES = {
         "account_age_months": random.randint(1, 240),
         "risk_tier": random.choice(["low", "medium", "high"]),
     }
-    for i in range(1, 201)
+    for i in range(1, settings.num_customers + 1)
 }
 
 
