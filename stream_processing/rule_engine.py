@@ -1,6 +1,8 @@
 from datetime import datetime
 from typing import Optional
 
+from stream_processing.velocity import check_velocity
+
 
 RULES = [
     {
@@ -35,6 +37,11 @@ RULES = [
         "amount_threshold": 15000,
         "severity": "medium",
     },
+    {
+        "name": "high_velocity",
+        "description": "Aynı müşteri 5 dakikada 4 veya daha fazla işlem",
+        "severity": "high",
+    },
 ]
 
 
@@ -50,6 +57,8 @@ def apply_rules(tx: dict) -> dict:
     merchant = tx.get("merchant_name", "")
     category = tx.get("merchant_category", "")
     tx_type = tx.get("transaction_type", "")
+    customer_id = tx.get("customer_id", "")
+    timestamp = _parse_timestamp(tx.get("timestamp"))
 
     for rule in RULES:
         name = rule["name"]
@@ -92,6 +101,13 @@ def apply_rules(tx: dict) -> dict:
                     max_severity, rule["severity"], severity_order
                 )
 
+        elif name == "high_velocity":
+            if timestamp and check_velocity(customer_id, timestamp):
+                triggered_rules.append(name)
+                max_severity = _update_severity(
+                    max_severity, rule["severity"], severity_order
+                )
+
     is_rule_flagged = len(triggered_rules) > 0
 
     return {
@@ -111,3 +127,15 @@ def _update_severity(
     if current is None:
         return new
     return new if order.get(new, 0) > order.get(current, 0) else current
+
+
+def _parse_timestamp(value):
+    # zaman bazen datetime, bazen yazı (string) olarak gelir
+    if isinstance(value, datetime):
+        return value
+    if isinstance(value, str):
+        try:
+            return datetime.fromisoformat(value)
+        except ValueError:
+            return None
+    return None
